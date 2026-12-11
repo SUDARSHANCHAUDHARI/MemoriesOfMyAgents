@@ -55,8 +55,10 @@ def create_team(name: str, description: str = "", members: list[str] = None) -> 
 
 def save_team_memory(team_name: str, memory: Memory, visibility: str = "shared") -> None:
     """visibility: 'shared' (all members) or 'private' (local only)."""
+    if visibility not in ("shared", "private"):
+        raise ValueError(f"visibility must be 'shared' or 'private', got {visibility!r}")
     root = team_root(team_name)
-    dir_path = root / "memories" / visibility / memory.type
+    dir_path = root / "memories" / visibility / slugify(memory.type)
     dir_path.mkdir(parents=True, exist_ok=True)
     content = _memory_to_markdown(memory)
     path = dir_path / f"{memory.id}.md"
@@ -66,6 +68,8 @@ def save_team_memory(team_name: str, memory: Memory, visibility: str = "shared")
 
 
 def list_team_memories(team_name: str, visibility: str = "shared") -> list[dict]:
+    if visibility not in ("shared", "private"):
+        return []
     root = team_root(team_name)
     mem_dir = root / "memories" / visibility
     if not mem_dir.exists():

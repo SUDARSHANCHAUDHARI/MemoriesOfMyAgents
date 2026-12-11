@@ -13,6 +13,8 @@ import hashlib
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
 import time
 from datetime import datetime, timezone
@@ -108,7 +110,24 @@ def parse_memories_xml(xml: str) -> list[dict]:
 
 # ── Circuit breaker LLM call ─────────────────────────────────────────────────
 
+def call_claude_cli(system: str, prompt: str, model: str) -> str:
+    """No API key: use the logged-in Claude Code CLI. Hooks are disabled in the child
+    so its own SessionStart/Stop cannot re-trigger MOMA capture or compression."""
+    claude = shutil.which("claude") or "/opt/homebrew/bin/claude"
+    alias = "haiku" if "haiku" in model else "sonnet" if "sonnet" in model else model
+    r = subprocess.run(
+        [claude, "-p", "--model", alias, "--append-system-prompt", system,
+         "--settings", '{"disableAllHooks": true}', "--no-session-persistence"],
+        input=prompt, capture_output=True, text=True, timeout=180,
+    )
+    if r.returncode != 0 or not r.stdout.strip():
+        raise RuntimeError(f"claude -p exit {r.returncode}: {(r.stderr or r.stdout).strip()[:200]}")
+    return r.stdout
+
+
 def call_claude(system: str, prompt: str, model: str, retries: int = 3) -> str:
+    if not ANTHROPIC_API_KEY:
+        return call_claude_cli(system, prompt, model)
     import urllib.request
 
     payload = json.dumps({
@@ -208,11 +227,6 @@ def main():
         actions=actions_text,
         existing_titles=existing_titles,
     )
-
-    if not ANTHROPIC_API_KEY:
-        print("[moma] compress_session: ANTHROPIC_API_KEY not set — skipping LLM compression", file=sys.stderr)
-        storage.end_session(session_id)
-        sys.exit(0)
 
     try:
         response = call_claude(SYSTEM_PROMPT, prompt, model)

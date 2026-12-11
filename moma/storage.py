@@ -46,7 +46,7 @@ class Storage:
     # ── sessions ──────────────────────────────────────────────────────────
 
     def save_session(self, session: Session) -> None:
-        path = self.root / "sessions" / f"{session.id}.json"
+        path = self.root / "sessions" / f"{_safe_id(session.id)}.json"
         data = {
             "id": session.id,
             "project": session.project,
@@ -68,7 +68,7 @@ class Storage:
         self._atomic_write(path, json.dumps(data, indent=2))
 
     def load_session(self, session_id: str) -> Optional[dict]:
-        path = self.root / "sessions" / f"{session_id}.json"
+        path = self.root / "sessions" / f"{_safe_id(session_id)}.json"
         if not path.exists():
             return None
         with open(path) as f:
@@ -78,7 +78,7 @@ class Storage:
         session = self.load_session(session_id)
         if session:
             session["ended_at"] = _now()
-            path = self.root / "sessions" / f"{session_id}.json"
+            path = self.root / "sessions" / f"{_safe_id(session_id)}.json"
             self._atomic_write(path, json.dumps(session, indent=2))
 
     def list_sessions(self) -> list[dict]:
@@ -91,7 +91,7 @@ class Storage:
     # ── raw observations ──────────────────────────────────────────────────
 
     def append_observation(self, obs: RawObservation) -> None:
-        path = self.root / "raw" / f"{obs.session_id}.jsonl"
+        path = self.root / "raw" / f"{_safe_id(obs.session_id)}.jsonl"
         line = json.dumps({
             "id": obs.id,
             "session_id": obs.session_id,
@@ -105,7 +105,7 @@ class Storage:
             f.write(line + "\n")
 
     def load_observations(self, session_id: str) -> list[dict]:
-        path = self.root / "raw" / f"{session_id}.jsonl"
+        path = self.root / "raw" / f"{_safe_id(session_id)}.jsonl"
         if not path.exists():
             return []
         obs = []
@@ -120,9 +120,9 @@ class Storage:
 
     def save_memory(self, memory: Memory) -> None:
         if memory.scope == "global":
-            dir_path = self.root / "memories" / "global" / memory.type
+            dir_path = self.root / "memories" / "global" / _safe_id(memory.type)
         else:
-            dir_path = self.root / "memories" / memory.project / memory.type
+            dir_path = self.root / "memories" / (slugify(memory.project) or "unknown") / _safe_id(memory.type)
         dir_path.mkdir(parents=True, exist_ok=True)
 
         content = _memory_to_markdown(memory)
@@ -231,11 +231,11 @@ class Storage:
     # ── compressed sessions ───────────────────────────────────────────────
 
     def save_compressed(self, session_id: str, data: dict) -> None:
-        path = self.root / "compressed" / f"{session_id}.json"
+        path = self.root / "compressed" / f"{_safe_id(session_id)}.json"
         self._atomic_write(path, json.dumps(data, indent=2))
 
     def load_compressed(self, session_id: str) -> Optional[dict]:
-        path = self.root / "compressed" / f"{session_id}.json"
+        path = self.root / "compressed" / f"{_safe_id(session_id)}.json"
         if not path.exists():
             return None
         with open(path) as f:
@@ -336,6 +336,13 @@ def _parse_json_field(val: str):
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+def _safe_id(value: str) -> str:
+    """Reject ids that would escape their directory when used as a path component."""
+    if not value or value in (".", "..") or "/" in value or "\\" in value or "\0" in value:
+        raise ValueError(f"unsafe id: {value!r}")
+    return value
 
 
 def slugify(name: str) -> str:

@@ -11,6 +11,7 @@ import hashlib
 import http
 import json
 import os
+import re
 import select
 import socket
 import struct
@@ -48,6 +49,11 @@ def _handshake(conn: socket.socket, request: bytes) -> bool:
             headers[k.lower()] = v
     key = headers.get("sec-websocket-key", "")
     if not key:
+        return False
+    # Browsers don't apply same-origin rules to WebSockets: refuse pages not served from this machine.
+    origin = headers.get("origin", "")
+    if origin and not re.match(r"^https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$", origin):
+        conn.sendall(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n")
         return False
     accept = _ws_accept_key(key)
     response = (
