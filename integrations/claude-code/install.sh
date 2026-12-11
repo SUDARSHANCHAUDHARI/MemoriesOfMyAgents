@@ -13,10 +13,9 @@ echo "Project: $PROJECT_DIR"
 chmod +x "$HOOKS_DIR"/*.py
 
 # Read existing settings or start fresh
-if [ -f "$CLAUDE_SETTINGS" ]; then
-    existing=$(cat "$CLAUDE_SETTINGS")
-else
-    existing="{}"
+if [ ! -f "$CLAUDE_SETTINGS" ]; then
+    mkdir -p "$(dirname "$CLAUDE_SETTINGS")"
+    echo "{}" > "$CLAUDE_SETTINGS"
 fi
 
 # Write updated settings with moma hooks

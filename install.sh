@@ -26,7 +26,7 @@ fi
 
 # 3. Install MCP into venv
 echo "  Installing MCP package..."
-"$VENV_DIR/bin/pip" install mcp --quiet
+"$VENV_DIR/bin/pip" install "mcp>=1.30.0,<2" --quiet
 
 # 4. Setup ~/.moma/
 echo "  Initialising ~/.moma/..."
@@ -79,7 +79,21 @@ install_claude_code() {
 install_cursor() {
     echo "  Installing Cursor MCP..."
     mkdir -p "$HOME/.cursor"
-    cp "$PROJECT_DIR/integrations/cursor/mcp.json" "$HOME/.cursor/mcp.json"
+    # Merge our server into any existing config instead of overwriting the user's other servers.
+    [ -f "$HOME/.cursor/mcp.json" ] && cp "$HOME/.cursor/mcp.json" "$HOME/.cursor/mcp.json.bak"
+    python3 - "$PROJECT_DIR/integrations/cursor/mcp.json" "$HOME/.cursor/mcp.json" <<'EOF'
+import json, os, sys
+src, dest = sys.argv[1], sys.argv[2]
+with open(src) as f:
+    ours = json.load(f)["mcpServers"]
+cfg = {}
+if os.path.exists(dest):
+    with open(dest) as f:
+        cfg = json.load(f)
+cfg.setdefault("mcpServers", {}).update(ours)
+with open(dest, "w") as f:
+    json.dump(cfg, f, indent=2)
+EOF
     echo "  Written to ~/.cursor/mcp.json"
 }
 install_windsurf() {

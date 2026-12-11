@@ -27,8 +27,8 @@ classifiers = [
 dependencies = []
 
 [project.optional-dependencies]
-mcp = ["mcp>=1.0.0"]
-all = ["mcp>=1.0.0"]
+mcp = ["mcp>=1.30.0,<2"]
+all = ["mcp>=1.30.0,<2"]
 
 [project.scripts]
 moma-server = "mcp_server.server:run"
