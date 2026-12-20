@@ -1,5 +1,7 @@
 # MemoriesOfMyAgents
 
+**Project page:** https://memoriesofmyagents-ai.sudarshantechlabs.com
+
 > Local-first persistent memory for AI coding agents.
 > Direct file writes. Zero server in capture path. Zero silent failures.
 
